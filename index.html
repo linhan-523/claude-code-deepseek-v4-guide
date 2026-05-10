@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Code + DeepSeek V4 Pro 从零部署指南</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --text2: #8b949e;
+    --blue: #58a6ff;
+    --green: #3fb950;
+    --yellow: #d29922;
+    --red: #f85149;
+    --code-bg: #1c2128;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans SC', sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.75;
+  }
+  .container { max-width: 920px; margin: 0 auto; padding: 40px 24px; }
+
+  /* Header */
+  header { text-align: center; padding: 60px 0 40px; border-bottom: 1px solid var(--border); margin-bottom: 48px; }
+  header h1 {
+    font-size: 2.2em; background: linear-gradient(135deg, var(--blue), var(--green));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 12px;
+  }
+  header .sub { color: var(--text2); font-size: 1.05em; }
+  .tag-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+  .tag { background: var(--card); border: 1px solid var(--border); padding: 4px 14px; border-radius: 20px; font-size: 0.85em; color: var(--text2); }
+
+  /* TOC */
+  nav.toc { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px 28px; margin-bottom: 48px; }
+  nav.toc h2 { font-size: 1.1em; margin-bottom: 14px; }
+  nav.toc ol { margin: 0 0 0 20px; }
+  nav.toc li { margin-bottom: 8px; color: var(--text2); }
+  nav.toc a { color: var(--blue); text-decoration: none; }
+  nav.toc a:hover { text-decoration: underline; }
+
+  /* Sections */
+  section { margin-bottom: 48px; }
+  section h2 {
+    font-size: 1.4em; margin-bottom: 12px; padding-bottom: 8px;
+    border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px;
+  }
+  section h2 .num {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--blue); color: #fff; width: 30px; height: 30px; min-width: 30px;
+    border-radius: 50%; font-size: 0.75em; font-weight: 700;
+  }
+  section h3 { font-size: 1.08em; margin: 24px 0 10px; color: var(--blue); }
+  section p { margin-bottom: 14px; color: var(--text2); }
+  section ul, section ol { margin: 8px 0 16px 22px; color: var(--text2); }
+  section li { margin-bottom: 6px; }
+
+  /* Links */
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  a.btn {
+    display: inline-block; background: var(--green); color: #000 !important;
+    padding: 8px 20px; border-radius: 6px; font-weight: 600; font-size: 0.9em;
+    margin: 4px 6px 4px 0;
+  }
+  a.btn:hover { background: #2ea043; text-decoration: none; }
+  a.btn.sec { background: var(--card); color: var(--blue) !important; border: 1px solid var(--border); }
+
+  /* Code */
+  pre {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 16px 20px; overflow-x: auto; margin: 16px 0;
+    font-size: 0.88em; line-height: 1.65;
+  }
+  code { font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace; font-size: 0.88em; }
+  .hl-cmd { color: var(--green); }
+  .hl-cmt { color: #6e7681; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 0.92em; }
+  th { background: var(--card); text-align: left; padding: 10px 14px; border: 1px solid var(--border); font-weight: 600; }
+  td { padding: 10px 14px; border: 1px solid var(--border); }
+  tr:nth-child(even) td { background: #161b2233; }
+
+  /* Callout */
+  .call {
+    border-left: 3px solid var(--blue); background: #58a6ff0a;
+    padding: 14px 18px; border-radius: 0 8px 8px 0; margin: 20px 0; font-size: 0.93em;
+  }
+  .call.warn  { border-left-color: var(--yellow); background: #d299220a; }
+  .call.good  { border-left-color: var(--green);  background: #3fb9500a; }
+  .call.danger { border-left-color: var(--red);    background: #f851490a; }
+  .call strong { display: block; margin-bottom: 4px; }
+
+  /* Cards */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 16px 0; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+  .card h4 { font-size: 0.95em; margin-bottom: 8px; }
+  .card p { font-size: 0.88em; color: var(--text2); margin: 0 0 6px; }
+
+  /* Tabs */
+  .tab-bar { display: flex; gap: 2px; margin-bottom: -1px; position: relative; z-index: 1; }
+  .tab-btn {
+    background: var(--bg); border: 1px solid var(--border); border-bottom: none;
+    border-radius: 8px 8px 0 0; padding: 8px 18px; cursor: pointer;
+    color: var(--text2); font-size: 0.85em; font-family: inherit;
+  }
+  .tab-btn.active { background: var(--code-bg); color: var(--text); }
+  .tab-panel { display: none; border: 1px solid var(--border); border-radius: 0 8px 8px 8px; padding: 20px; background: var(--code-bg); }
+  .tab-panel.active { display: block; }
+
+  hr { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
+
+  /* Config display */
+  .cfg {
+    background: #0d1117; border: 1px solid var(--border); border-radius: 8px;
+    padding: 16px 20px; margin: 12px 0; font-family: monospace; font-size: 0.85em;
+    white-space: pre; overflow-x: auto; line-height: 1.6;
+  }
+  .cfg .k { color: var(--blue); }
+  .cfg .s { color: #a5d6ff; }
+  .cfg .c { color: #6e7681; }
+  .cfg .n { color: #79c0ff; }
+
+  footer { text-align: center; padding: 32px 0; border-top: 1px solid var(--border); color: var(--text2); font-size: 0.85em; margin-top: 60px; }
+  footer a { color: var(--text2); }
+
+  @media (max-width: 640px) {
+    .container { padding: 20px 14px; }
+    header h1 { font-size: 1.5em; }
+    pre { padding: 12px 14px; font-size: 0.78em; }
+    .cards { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<!-- ============ HEADER ============ -->
+<header>
+  <h1>Claude Code + DeepSeek V4 Pro 从零部署指南</h1>
+  <p class="sub">适用场景：一台新电脑，打开这个网页，跟着步骤从头装到尾</p>
+  <div class="tag-row">
+    <span class="tag">Windows</span><span class="tag">macOS</span><span class="tag">Linux</span>
+    <span class="tag">Claude Code</span><span class="tag">DeepSeek V4 Pro</span>
+    <span class="tag">VS Code</span><span class="tag">2026年5月</span>
+  </div>
+</header>
+
+<!-- ============ TOC ============ -->
+<nav class="toc">
+  <h2>📑 完整步骤（共 8 步）</h2>
+  <ol>
+    <li><a href="#s1">安装基础环境 —— Node.js + Git</a></li>
+    <li><a href="#s2">（推荐）安装 VS Code 编辑器</a></li>
+    <li><a href="#s3">安装 Claude Code CLI</a></li>
+    <li><a href="#s4">注册 DeepSeek 并获取 API Key</a></li>
+    <li><a href="#s5">配置环境变量，接入 DeepSeek V4 Pro</a></li>
+    <li><a href="#s6">创建配置文件，跳过引导</a></li>
+    <li><a href="#s7">启动 Claude Code，验证配置</a></li>
+    <li><a href="#s8">（可选进阶）VS Code 插件 + CC Switch 图形工具</a></li>
+  </ol>
+  <p style="margin-top:14px;color:var(--text2);font-size:0.9em;">🔗 所有软件名称均可点击，直达<strong>官方网站下载页</strong>。</p>
+</nav>
+
+<!-- ============ S1: NODE + GIT ============ -->
+<section id="s1">
+  <h2><span class="num">1</span>安装基础环境：Node.js + Git</h2>
+
+  <p>Claude Code 基于 Node.js 运行，部分功能依赖 Git。如果你的电脑上<strong>还没有</strong>安装这两个工具，请先安装。</p>
+
+  <h3>1.1 安装 Node.js（含 npm）</h3>
+  <div class="cards">
+    <div class="card">
+      <h4>🌐 Node.js 官网</h4>
+      <p><a href="https://nodejs.org/zh-cn" target="_blank" rel="noopener">nodejs.org/zh-cn</a></p>
+      <p style="margin-top:6px;">打开后自动检测系统，点击左侧 <strong>LTS</strong> 大按钮即可下载（当前为 v24.x）。</p>
+      <a href="https://nodejs.org/zh-cn" target="_blank" rel="noopener" class="btn">下载 Node.js LTS</a>
+    </div>
+    <div class="card">
+      <h4>🪟 Windows 直链</h4>
+      <p><a href="https://nodejs.org/dist/latest-v24.x/" target="_blank" rel="noopener">nodejs.org/dist/latest-v24.x/</a></p>
+      <p style="margin-top:6px;">选择 <code>node-v24.*-x64.msi</code>，双击安装，一路 Next 即可。</p>
+    </div>
+    <div class="card">
+      <h4>🍎 macOS 直链</h4>
+      <p><a href="https://nodejs.org/dist/latest-v24.x/" target="_blank" rel="noopener">nodejs.org/dist/latest-v24.x/</a></p>
+      <p style="margin-top:6px;">选择 <code>node-v24.*.pkg</code> 安装。也可用 Homebrew：<code>brew install node</code></p>
+    </div>
+  </div>
+
+  <p style="margin-top:12px;"><strong>安装后验证</strong> —— 打开终端，输入以下命令，看到版本号即表示成功：</p>
+  <pre><code><span class="hl-cmd">node -v</span>      <span class="hl-cmt"># 应输出类似 v24.15.0</span>
+<span class="hl-cmd">npm -v</span>       <span class="hl-cmt"># 应输出类似 11.x.x</span></code></pre>
+
+  <div class="call">
+    <strong>💡 如何打开终端？</strong>
+    Windows：按 <code>Win+R</code>，输入 <code>powershell</code>，回车。<br>
+    macOS：按 <code>Cmd+空格</code>，输入 <code>终端</code> / <code>Terminal</code>，回车。<br>
+    Linux：按 <code>Ctrl+Alt+T</code>。
+  </div>
+
+  <div class="call">
+    <strong>🇨🇳 国内用户建议</strong>
+    安装完 Node.js 后，立即切换 npm 镜像以加速后续所有安装：
+    <pre style="margin:8px 0 0 0;"><code><span class="hl-cmd">npm config set registry https://registry.npmmirror.com/</span></code></pre>
+  </div>
+
+  <h3>1.2 安装 Git</h3>
+  <div class="cards">
+    <div class="card">
+      <h4>🌐 Git 官网（自动检测系统）</h4>
+      <p><a href="https://git-scm.com/downloads" target="_blank" rel="noopener">git-scm.com/downloads</a></p>
+      <a href="https://git-scm.com/downloads" target="_blank" rel="noopener" class="btn">下载 Git</a>
+    </div>
+    <div class="card">
+      <h4>🪟 Git for Windows</h4>
+      <p><a href="https://git-scm.com/download/win" target="_blank" rel="noopener">git-scm.com/download/win</a></p>
+      <p style="margin-top:6px;">下载 .exe 安装包，安装时保持默认选项即可。</p>
+      <a href="https://gitforwindows.org" target="_blank" rel="noopener" class="btn sec">Git for Windows 官网</a>
+    </div>
+    <div class="card">
+      <h4>🍎 macOS</h4>
+      <p><a href="https://git-scm.com/download/mac" target="_blank" rel="noopener">git-scm.com/download/mac</a></p>
+      <p style="margin-top:6px;">或用 Homebrew：<code>brew install git</code></p>
+    </div>
+  </div>
+
+  <p style="margin-top:12px;"><strong>安装后验证</strong>：</p>
+  <pre><code><span class="hl-cmd">git -v</span>       <span class="hl-cmt"># 应输出类似 git version 2.50.x</span></code></pre>
+
+  <div class="call good">
+    <strong>✅ 检查点</strong>
+    <code>node -v</code>、<code>npm -v</code>、<code>git -v</code> 三个命令都输出版本号 = 基础环境就绪，可以继续。
+  </div>
+</section>
+
+<hr>
+
+<!-- ============ S2: VS CODE ============ -->
+<section id="s2">
+  <h2><span class="num">2</span>（推荐）安装 VS Code 编辑器</h2>
+
+  <p>虽然不是必须的，但 VS Code 是目前最流行的代码编辑器，搭配 Claude Code 扩展可以实现<strong>编辑器内 AI 编程</strong>体验。</p>
+
+  <div class="cards">
+    <div class="card">
+      <h4>🌐 VS Code 官网</h4>
+      <p><a href="https://code.visualstudio.com" target="_blank" rel="noopener">code.visualstudio.com</a></p>
+      <p style="margin-top:6px;">自动检测系统，点击大按钮下载稳定版。</p>
+      <a href="https://code.visualstudio.com/Download" target="_blank" rel="noopener" class="btn">下载 VS Code</a>
+    </div>
+    <div class="card">
+      <h4>🧩 Claude Code 扩展</h4>
+      <p><a href="https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code" target="_blank" rel="noopener">VS Code Marketplace</a></p>
+      <p style="margin-top:6px;">超过 200 万次安装。我们会在最后一步安装它。</p>
+    </div>
+  </div>
+</section>
+
+<hr>
+
+<!-- ============ S3: INSTALL CLAUDE CODE ============ -->
+<section id="s3">
+  <h2><span class="num">3</span>安装 Claude Code CLI</h2>
+
+  <p>Claude Code 是 Anthropic 官方出品的命令行 AI 编程工具。通过 npm 全局安装：</p>
+
+  <pre><code><span class="hl-cmd">npm install -g @anthropic-ai/claude-code</span></code></pre>
+
+  <p>安装完成后验证：</p>
+  <pre><code><span class="hl-cmd">claude --version</span>   <span class="hl-cmt"># 应输出版本号，如 v2.x.x</span></code></pre>
+
+  <div class="call warn">
+    <strong>⚠️ 如果安装报网络错误</strong>
+    先执行 <code>npm config set registry https://registry.npmmirror.com/</code>（第 1 步已建议做），然后重试安装。如果 npm 全局安装提示权限错误，macOS/Linux 用户可尝试 <code>sudo npm install -g @anthropic-ai/claude-code</code>。
+  </div>
+
+  <p>参考资源：</p>
+  <ul>
+    <li><a href="https://docs.anthropic.com/zh-CN/docs/claude-code/overview" target="_blank" rel="noopener">Claude Code 官方文档</a></li>
+    <li><a href="https://github.com/anthropics/claude-code" target="_blank" rel="noopener">Claude Code GitHub 仓库</a></li>
+  </ul>
+</section>
+
+<hr>
+
+<!-- ============ S4: DEEPSEEK API KEY ============ -->
+<section id="s4">
+  <h2><span class="num">4</span>注册 DeepSeek，获取 API Key</h2>
+
+  <p>DeepSeek 是目前性价比最高的 AI 模型提供商，其 V4 Pro 模型性能接近 Claude Opus，但价格仅为 <strong>1/500</strong>。</p>
+
+  <h3>4.1 注册账号</h3>
+  <ol>
+    <li>打开 <a href="https://platform.deepseek.com" target="_blank" rel="noopener"><strong>platform.deepseek.com</strong></a></li>
+    <li>使用手机号或邮箱注册/登录</li>
+    <li>新用户赠送 <strong>500 万 token 免费额度</strong>（无需绑卡）</li>
+  </ol>
+
+  <div class="call good">
+    <strong>🎁 免费额度</strong>
+    新用户注册即送 500 万 token，足够测试和日常轻度使用。用完之后按量付费，价格极低（见下方成本参考）。
+  </div>
+
+  <h3>4.2 创建 API Key</h3>
+  <ol>
+    <li>登录后进入左侧菜单 <strong>「API Keys」</strong></li>
+    <li>点击 <strong>「创建 API Key」</strong></li>
+    <li>输入名称（如 "claude-code"），点击确认</li>
+    <li><strong style="color:var(--red);">⚡ 立即复制 Key！</strong>关闭弹窗后<strong>无法再次查看</strong></li>
+  </ol>
+
+  <div class="call danger">
+    <strong>🔐 安全须知</strong>
+    API Key 格式为 <code>sk-xxxxxxxxxxxxxxxx</code>，请将它保存在安全的地方（如密码管理器）。<br>
+    绝对不要将 Key 提交到 Git 仓库、截图分享、或写入公开的配置文件中。
+  </div>
+
+  <p>相关链接：</p>
+  <ul>
+    <li><a href="https://platform.deepseek.com" target="_blank" rel="noopener">DeepSeek 开放平台（注册/管理 Key）</a></li>
+    <li><a href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing" target="_blank" rel="noopener">DeepSeek 官方定价页</a></li>
+    <li><a href="https://api-docs.deepseek.com/zh-cn/guides/anthropic_api" target="_blank" rel="noopener">Anthropic API 兼容端点文档</a></li>
+    <li><a href="https://api-docs.deepseek.com/zh-cn/guides/coding_agents" target="_blank" rel="noopener">接入 Agent 工具官方指南</a></li>
+  </ul>
+</section>
+
+<hr>
+
+<!-- ============ S5: ENV CONFIG ============ -->
+<section id="s5">
+  <h2><span class="num">5</span>配置环境变量，接入 DeepSeek V4 Pro</h2>
+
+  <p>这是<strong>最关键的一步</strong>。DeepSeek 提供了兼容 Anthropic API 的端点，只需设置环境变量即可让 Claude Code 使用 DeepSeek 模型。</p>
+
+  <p>选择你的操作系统：</p>
+
+  <!-- Tabs -->
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab(event,'tab-mac')">🍎 macOS / Linux</button>
+    <button class="tab-btn" onclick="switchTab(event,'tab-win')">🪟 Windows (PowerShell)</button>
+    <button class="tab-btn" onclick="switchTab(event,'tab-win-cmd')">🪟 Windows (CMD)</button>
+  </div>
+
+  <div class="tab-panel active" id="tab-mac">
+    <p>打开终端，将以下内容追加到 shell 配置文件（<code>~/.zshrc</code> 或 <code>~/.bashrc</code>），然后执行 <code>source ~/.zshrc</code>：</p>
+    <pre><code><span class="hl-cmt"># === Claude Code + DeepSeek V4 Pro 配置 ===</span>
+<span class="hl-cmd">export</span> ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
+<span class="hl-cmd">export</span> ANTHROPIC_AUTH_TOKEN=sk-你的DeepSeek-API-Key
+<span class="hl-cmd">export</span> ANTHROPIC_MODEL=deepseek-v4-pro[1m]
+<span class="hl-cmd">export</span> ANTHROPIC_DEFAULT_OPUS_MODEL=deepseek-v4-pro[1m]
+<span class="hl-cmd">export</span> ANTHROPIC_DEFAULT_SONNET_MODEL=deepseek-v4-pro[1m]
+<span class="hl-cmd">export</span> ANTHROPIC_DEFAULT_HAIKU_MODEL=deepseek-v4-flash
+<span class="hl-cmd">export</span> CLAUDE_CODE_SUBAGENT_MODEL=deepseek-v4-flash
+<span class="hl-cmd">export</span> CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+<span class="hl-cmd">export</span> API_TIMEOUT_MS=600000</code></pre>
+  </div>
+
+  <div class="tab-panel" id="tab-win">
+    <p>打开 <strong>PowerShell</strong>（非 CMD），逐条执行。使用 <code>User</code> 作用域，重启电脑后仍然有效：</p>
+    <pre><code><span class="hl-cmt"># 逐条复制执行（替换 sk-xxx 为你的真实 Key）</span>
+[Environment]::SetEnvironmentVariable('ANTHROPIC_BASE_URL', 'https://api.deepseek.com/anthropic', 'User')
+[Environment]::SetEnvironmentVariable('ANTHROPIC_AUTH_TOKEN', 'sk-你的DeepSeek-API-Key', 'User')
+[Environment]::SetEnvironmentVariable('ANTHROPIC_MODEL', 'deepseek-v4-pro[1m]', 'User')
+[Environment]::SetEnvironmentVariable('ANTHROPIC_DEFAULT_OPUS_MODEL', 'deepseek-v4-pro[1m]', 'User')
+[Environment]::SetEnvironmentVariable('ANTHROPIC_DEFAULT_SONNET_MODEL', 'deepseek-v4-pro[1m]', 'User')
+[Environment]::SetEnvironmentVariable('ANTHROPIC_DEFAULT_HAIKU_MODEL', 'deepseek-v4-flash', 'User')
+[Environment]::SetEnvironmentVariable('CLAUDE_CODE_SUBAGENT_MODEL', 'deepseek-v4-flash', 'User')
+[Environment]::SetEnvironmentVariable('CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC', '1', 'User')
+[Environment]::SetEnvironmentVariable('API_TIMEOUT_MS', '600000', 'User')</code></pre>
+    <p>执行完毕后<strong>关闭当前终端，重新打开一个新的</strong>，环境变量才会生效。</p>
+  </div>
+
+  <div class="tab-panel" id="tab-win-cmd">
+    <p>以<strong>管理员身份</strong>打开 CMD（右键 → 以管理员身份运行），逐条执行：</p>
+    <pre><code><span class="hl-cmt">REM 逐条复制执行（替换 sk-xxx 为你的真实 Key）</span>
+setx ANTHROPIC_BASE_URL "https://api.deepseek.com/anthropic"
+setx ANTHROPIC_AUTH_TOKEN "sk-你的DeepSeek-API-Key"
+setx ANTHROPIC_MODEL "deepseek-v4-pro[1m]"
+setx ANTHROPIC_DEFAULT_OPUS_MODEL "deepseek-v4-pro[1m]"
+setx ANTHROPIC_DEFAULT_SONNET_MODEL "deepseek-v4-pro[1m]"
+setx ANTHROPIC_DEFAULT_HAIKU_MODEL "deepseek-v4-flash"
+setx CLAUDE_CODE_SUBAGENT_MODEL "deepseek-v4-flash"
+setx CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC "1"
+setx API_TIMEOUT_MS "600000"</code></pre>
+    <p>执行完毕后<strong>关闭当前终端，重新打开一个新的</strong>，环境变量才会生效。</p>
+  </div>
+
+  <br>
+
+  <h3>环境变量说明</h3>
+  <table>
+    <thead>
+      <tr><th>变量名</th><th>作用</th><th>推荐值</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>ANTHROPIC_BASE_URL</code></td><td>API 端点地址</td><td><code>https://api.deepseek.com/anthropic</code></td></tr>
+      <tr><td><code>ANTHROPIC_AUTH_TOKEN</code></td><td>DeepSeek API Key</td><td><code>sk-你的Key</code></td></tr>
+      <tr><td><code>ANTHROPIC_MODEL</code></td><td>默认主模型</td><td><code>deepseek-v4-pro[1m]</code></td></tr>
+      <tr><td><code>ANTHROPIC_DEFAULT_OPUS_MODEL</code></td><td>最复杂任务用模型</td><td><code>deepseek-v4-pro[1m]</code></td></tr>
+      <tr><td><code>ANTHROPIC_DEFAULT_SONNET_MODEL</code></td><td>日常编码用模型</td><td><code>deepseek-v4-pro[1m]</code></td></tr>
+      <tr><td><code>ANTHROPIC_DEFAULT_HAIKU_MODEL</code></td><td>简单任务用模型</td><td><code>deepseek-v4-flash</code></td></tr>
+      <tr><td><code>CLAUDE_CODE_SUBAGENT_MODEL</code></td><td>子代理用模型</td><td><code>deepseek-v4-flash</code></td></tr>
+      <tr><td><code>CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC</code></td><td>关闭非必要网络请求</td><td><code>1</code></td></tr>
+      <tr><td><code>API_TIMEOUT_MS</code></td><td>请求超时（毫秒）</td><td><code>600000</code>（10 分钟）</td></tr>
+    </tbody>
+  </table>
+
+  <div class="call warn">
+    <strong>⚠️ 踩坑提醒：Auth conflict 错误</strong>
+    如果你之前用过 Claude 官方 API，电脑上可能已经设置了 <code>ANTHROPIC_API_KEY</code>。这个变量与 <code>ANTHROPIC_AUTH_TOKEN</code> 冲突，<strong>二选一</strong>。使用 DeepSeek 时请删除 <code>ANTHROPIC_API_KEY</code>，仅保留 <code>ANTHROPIC_AUTH_TOKEN</code>。
+  </div>
+
+  <div class="call warn">
+    <strong>⚠️ 踩坑提醒：404 错误</strong>
+    DeepSeek 的 Anthropic 兼容端点是 <code>https://api.deepseek.com/anthropic</code>，<strong>不要</strong>在末尾添加 <code>/v1</code> 或 <code>/v1/messages</code>，否则会报 404。
+  </div>
+</section>
+
+<hr>
+
+<!-- ============ S6: CONFIG FILES ============ -->
+<section id="s6">
+  <h2><span class="num">6</span>创建配置文件</h2>
+
+  <h3>6.1 跳过首次引导</h3>
+  <p>Claude Code 首次启动会进入交互式引导流程。创建这个文件可以跳过它：</p>
+
+  <p>用任意文本编辑器打开（或创建）以下文件：</p>
+  <table>
+    <thead><tr><th>操作系统</th><th>文件路径</th></tr></thead>
+    <tbody>
+      <tr><td>Windows</td><td><code>C:\Users\你的用户名\.claude.json</code></td></tr>
+      <tr><td>macOS / Linux</td><td><code>~/.claude.json</code></td></tr>
+    </tbody>
+  </table>
+
+  <p>写入以下内容：</p>
+  <div class="cfg">{
+  <span class="c">// 如果文件已有内容，在最后一个字段末尾加逗号后再添加下面这行</span>
+  <span class="k">"hasCompletedOnboarding"</span>: <span class="n">true</span>
+}</div>
+
+  <h3>6.2 （可选）持久化模型配置</h3>
+  <p>在 <code>~/.claude/settings.json</code> 中写入配置，优先级高于环境变量：</p>
+
+  <table>
+    <thead><tr><th>操作系统</th><th>文件路径</th></tr></thead>
+    <tbody>
+      <tr><td>Windows</td><td><code>C:\Users\你的用户名\.claude\settings.json</code></td></tr>
+      <tr><td>macOS / Linux</td><td><code>~/.claude/settings.json</code></td></tr>
+    </tbody>
+  </table>
+
+  <div class="cfg">{
+  <span class="k">"env"</span>: {
+    <span class="k">"ANTHROPIC_BASE_URL"</span>: <span class="s">"https://api.deepseek.com/anthropic"</span>,
+    <span class="k">"ANTHROPIC_AUTH_TOKEN"</span>: <span class="s">"sk-你的DeepSeek-API-Key"</span>,
+    <span class="k">"ANTHROPIC_MODEL"</span>: <span class="s">"deepseek-v4-pro[1m]"</span>,
+    <span class="k">"API_TIMEOUT_MS"</span>: <span class="s">"600000"</span>,
+    <span class="k">"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"</span>: <span class="s">"1"</span>
+  },
+  <span class="k">"model"</span>: <span class="s">"deepseek-v4-pro[1m]"</span>,
+  <span class="k">"alwaysThinkingEnabled"</span>: <span class="n">true</span>
+}</div>
+
+  <div class="call danger">
+    <strong>🔐 安全提醒</strong>
+    如果 settings.json 中写了 API Key，务必将其加入 <code>.gitignore</code>，防止意外提交到公开仓库。
+  </div>
+</section>
+
+<hr>
+
+<!-- ============ S7: LAUNCH ============ -->
+<section id="s7">
+  <h2><span class="num">7</span>启动 Claude Code，验证配置</h2>
+
+  <ol>
+    <li><strong>重新打开终端</strong>（确保第 5 步的环境变量已生效）</li>
+    <li>进入你的项目目录：<code>cd /你的项目路径</code></li>
+    <li>启动 Claude Code：</li>
+  </ol>
+  <pre><code><span class="hl-cmd">claude</span></code></pre>
+
+  <p>启动成功后，在 Claude Code 对话中输入以下命令验证：</p>
+
+  <pre><code><span class="hl-cmd">/status</span>    <span class="hl-cmt"># 查看当前连接的 API 端点和模型名称</span>
+<span class="hl-cmd">/model</span>    <span class="hl-cmt"># 查看/切换可用模型列表</span></code></pre>
+
+  <p>确认输出中 <code>baseUrl</code> 为 <code>https://api.deepseek.com/anthropic</code>，<code>model</code> 为 <code>deepseek-v4-pro[1m]</code>，即表示配置成功。</p>
+
+  <div class="call good">
+    <strong>✅ 验证成功的标志</strong>
+    可以正常对话、读取文件、编辑代码，说明 Claude Code + DeepSeek V4 Pro 组合已正常工作。
+  </div>
+
+  <h3>模型切换策略</h3>
+  <table>
+    <thead><tr><th>模型名称</th><th>适用场景</th><th>速度</th></tr></thead>
+    <tbody>
+      <tr><td><code>deepseek-v4-pro[1m]</code></td><td>复杂架构、大型重构、深度推理</td><td>中等</td></tr>
+      <tr><td><code>deepseek-v4-flash</code></td><td>日常编码、简单问答、快速补全</td><td>快</td></tr>
+      <tr><td><code>deepseek-chat</code></td><td>通用对话、文档生成</td><td>快</td></tr>
+      <tr><td><code>deepseek-reasoner</code></td><td>数学推理、逻辑分析</td><td>较慢</td></tr>
+    </tbody>
+  </table>
+
+  <p>使用 <code>/model</code> 命令可以随时切换。</p>
+</section>
+
+<hr>
+
+<!-- ============ S8: ADVANCED ============ -->
+<section id="s8">
+  <h2><span class="num">8</span>（可选进阶）VS Code 插件 + CC Switch 图形工具</h2>
+
+  <h3>8.1 安装 Claude Code for VS Code 扩展</h3>
+  <p>在 VS Code 中直接使用 Claude Code，享受内联 Diff、@-mentions、多标签对话等功能：</p>
+
+  <ol>
+    <li>打开 VS Code，按 <code>Ctrl+Shift+X</code>（macOS: <code>Cmd+Shift+X</code>）打开扩展面板</li>
+    <li>搜索 <strong>"Claude Code"</strong>，选择发布者 <strong>Anthropic</strong> 的官方插件</li>
+    <li>点击 Install 安装</li>
+  </ol>
+
+  <p>也可以在终端中直接安装：</p>
+  <pre><code><span class="hl-cmd">code --install-extension anthropic.claude-code</span></code></pre>
+
+  <div class="cards">
+    <div class="card">
+      <h4>🧩 Marketplace 页面</h4>
+      <p><a href="https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code" target="_blank" rel="noopener">marketplace.visualstudio.com</a></p>
+    </div>
+    <div class="card">
+      <h4>📖 VS Code 扩展文档</h4>
+      <p><a href="https://code.claude.com/docs/en/vs-code" target="_blank" rel="noopener">code.claude.com/docs/en/vs-code</a></p>
+    </div>
+  </div>
+
+  <p>如果在 VS Code 中也使用 DeepSeek，在 VS Code 的 <code>settings.json</code> 中添加：</p>
+  <div class="cfg">{
+  <span class="k">"claudeCode.selectedModel"</span>: <span class="s">"deepseek-v4-pro[1m]"</span>,
+  <span class="k">"claudeCode.environmentVariables"</span>: [
+    { <span class="k">"name"</span>: <span class="s">"ANTHROPIC_BASE_URL"</span>, <span class="k">"value"</span>: <span class="s">"https://api.deepseek.com/anthropic"</span> },
+    { <span class="k">"name"</span>: <span class="s">"ANTHROPIC_AUTH_TOKEN"</span>, <span class="k">"value"</span>: <span class="s">"sk-你的API-Key"</span> }
+  ]
+}</div>
+
+  <h3>8.2 CC Switch —— 图形化管理工具</h3>
+  <p>如果你不想手写配置文件，CC Switch 提供了完整的 GUI 界面来管理模型切换。支持 40+ 模型供应商，一键切换。</p>
+
+  <div class="cards">
+    <div class="card">
+      <h4>🔗 GitHub 仓库</h4>
+      <p><a href="https://github.com/farion1231/cc-switch" target="_blank" rel="noopener">github.com/farion1231/cc-switch</a></p>
+      <p style="margin-top:6px;">50K+ Star，基于 Tauri 2.0，跨平台桌面应用。</p>
+      <a href="https://github.com/farion1231/cc-switch" target="_blank" rel="noopener" class="btn sec">前往 GitHub</a>
+    </div>
+    <div class="card">
+      <h4>📖 图文教程</h4>
+      <p><a href="https://toolin.ai/blog/cc-switch-tutorial" target="_blank" rel="noopener">toolin.ai/blog/cc-switch-tutorial</a></p>
+      <p style="margin-top:6px;">详细截图 + 操作步骤 + 故障排查。</p>
+    </div>
+    <div class="card">
+      <h4>💻 一键脚本部署</h4>
+      <p><a href="https://github.com/MG-Cafe/claudecode-deepseek-stack" target="_blank" rel="noopener">claudecode-deepseek-stack</a></p>
+      <p style="margin-top:6px;">5 分钟自动配置脚本，成本实测降低 95%。</p>
+    </div>
+  </div>
+</section>
+
+<hr>
+
+<!-- ============ COST ============ -->
+<section>
+  <h2>💰 成本参考</h2>
+
+  <table>
+    <thead>
+      <tr><th>模型</th><th>输入 (缓存命中)</th><th>输入 (缓存未命中)</th><th>输出</th><th>最大上下文</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>DeepSeek V4 Pro</strong></td><td>¥0.025</td><td>¥3.00</td><td>¥6.00</td><td><strong>1M</strong></td></tr>
+      <tr><td><strong>DeepSeek V4 Flash</strong></td><td>¥0.02</td><td>¥1.00</td><td>¥2.00</td><td>1M</td></tr>
+      <tr><td>Claude Opus 4.6</td><td colspan="2" style="text-align:center">$15.00 (~¥109)</td><td>$75.00 (~¥545)</td><td>200K</td></tr>
+      <tr><td>Claude Sonnet 4.6</td><td colspan="2" style="text-align:center">$3.00 (~¥22)</td><td>$15.00 (~¥109)</td><td>200K</td></tr>
+    </tbody>
+  </table>
+
+  <p style="font-size:0.85em;color:var(--text2);">* 以上为 2026年5月参考价格。DeepSeek V4 Pro 限时 2.5 折优惠至 2026年5月31日。实时价格请查看 <a href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing" target="_blank" rel="noopener">DeepSeek 官方定价页</a> 和 <a href="https://www.anthropic.com/pricing" target="_blank" rel="noopener">Anthropic 定价页</a>。</p>
+
+  <p>Claude Code 的缓存命中率通常很高（上下文复用），因此实际成本往往接近"缓存命中"列。</p>
+</section>
+
+<hr>
+
+<!-- ============ FAQ ============ -->
+<section>
+  <h2>🛠 常见问题排查</h2>
+
+  <h3>Q: 安装 npm 包时提示权限错误（macOS/Linux）</h3>
+  <p>在命令前加 <code>sudo</code>，如 <code>sudo npm install -g @anthropic-ai/claude-code</code>。或者配置 npm 全局路径到用户目录。</p>
+
+  <h3>Q: 启动 claude 后提示 "Auth conflict"</h3>
+  <p>环境变量中同时存在 <code>ANTHROPIC_API_KEY</code> 和 <code>ANTHROPIC_AUTH_TOKEN</code>。删除 <code>ANTHROPIC_API_KEY</code>，只保留 <code>ANTHROPIC_AUTH_TOKEN</code>。</p>
+
+  <h3>Q: 请求返回 404 错误</h3>
+  <p>确认 <code>ANTHROPIC_BASE_URL</code> 为 <code>https://api.deepseek.com/anthropic</code>，末尾不要加 <code>/v1</code> 或 <code>/v1/messages</code>。这是 DeepSeek 专为 Claude Code 提供的兼容端点。</p>
+
+  <h3>Q: 模型响应很慢或超时</h3>
+  <p>DeepSeek V4 Pro 在深度推理时需要较长时间。确保 <code>API_TIMEOUT_MS</code> 设为 <code>600000</code>（10 分钟）。日常任务可切换到 <code>deepseek-v4-flash</code> 获得更快响应。</p>
+
+  <h3>Q: 图片/截图无法识别</h3>
+  <p>DeepSeek V4 Pro 当前是<strong>纯文本模型</strong>，不支持图片输入。Claude Code 传入的截图只会显示为 <code>[Image #1]</code> 占位符。需要图片识别时请切换回 Claude 官方模型。</p>
+
+  <h3>Q: 环境变量设置后不生效</h3>
+  <p><strong>必须关闭当前终端重新打开</strong>，新终端才会加载更新后的环境变量。Windows 用户如果用 setx，建议重启电脑。</p>
+
+  <h3>Q: 如何检查环境变量是否设置成功？</h3>
+  <p>macOS/Linux：<code>echo $ANTHROPIC_BASE_URL</code>。Windows PowerShell：<code>$env:ANTHROPIC_BASE_URL</code>。Windows CMD：<code>echo %ANTHROPIC_BASE_URL%</code>。</p>
+</section>
+
+<hr>
+
+<!-- ============ SUMMARY ============ -->
+<section>
+  <h2>📋 总结</h2>
+
+  <p>完成以上步骤后，你拥有了一套完整的 AI 编程环境：</p>
+  <ul>
+    <li>✅ <strong>Claude Code</strong> — Anthropic 官方 AI 编程 CLI，业界领先的 Agent 交互体验</li>
+    <li>✅ <strong>DeepSeek V4 Pro</strong> — 性能接近 Claude Opus，成本仅 1/500</li>
+    <li>✅ <strong>1M 上下文</strong> — 可一次处理 100 万 token，是 Claude 官方的 5 倍</li>
+    <li>✅ <strong>国内低延迟</strong> — DeepSeek 服务器位于国内，网络延迟远低于 Anthropic 海外服务</li>
+    <li>✅ <strong>低成本</strong> — 日常使用每月可能只需几元钱</li>
+  </ul>
+
+  <div class="call good">
+    <strong>🎯 适用人群</strong>
+    国内个人开发者、小型团队，希望以极低成本使用顶级 AI 编程能力的用户。
+  </div>
+</section>
+
+<footer>
+  <p>本指南综合整理自以下来源，感谢原作者：</p>
+  <p style="margin-top:8px;">
+    B站 <strong>Yin_D</strong> —
+    <a href="https://www.bilibili.com/video/BV16YRLB7Exd" target="_blank" rel="noopener">5分钟安装ClaudeCode并接入DeepSeek</a>
+    &nbsp;|&nbsp;
+    抖音 <strong>小陈同学c_z</strong> —
+    <a href="https://www.iesdouyin.com/share/video/7634793979153812736/" target="_blank" rel="noopener">DeepSeek-V4-pro接入Claude Code教程</a>
+  </p>
+  <p style="margin-top:4px;">
+    <a href="https://docs.anthropic.com/zh-CN/docs/claude-code/overview" target="_blank" rel="noopener">Claude Code 官方文档</a>
+    &nbsp;|&nbsp;
+    <a href="https://api-docs.deepseek.com/zh-cn/guides/anthropic_api" target="_blank" rel="noopener">DeepSeek Anthropic API 文档</a>
+    &nbsp;|&nbsp;
+    <a href="https://api-docs.deepseek.com/zh-cn/guides/coding_agents" target="_blank" rel="noopener">DeepSeek Agent 接入指南</a>
+    &nbsp;|&nbsp;
+    <a href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing" target="_blank" rel="noopener">DeepSeek 定价</a>
+    &nbsp;|&nbsp;
+    <a href="https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code" target="_blank" rel="noopener">VS Code 扩展</a>
+  </p>
+  <p style="margin-top:4px;color:#6e7681;">更新于 2026年5月10日</p>
+</footer>
+
+</div>
+
+<script>
+function switchTab(evt, panelId) {
+  var bar = evt.currentTarget.parentElement;
+  var container = bar.parentElement;
+  bar.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+  container.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
+  evt.currentTarget.classList.add('active');
+  document.getElementById(panelId).classList.add('active');
+}
+</script>
+
+</body>
+</html>
